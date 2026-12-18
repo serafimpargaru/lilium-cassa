@@ -101,6 +101,7 @@ S.sv.forEach(s=>{if(s.d==null){const f=DEF.find(x=>x[1]===s.n&&x[0]===s.c);s.d=f
 S.hist.forEach(h=>{if(!h.id)h.id=uid();h.tip=h.tip||0});
 S.cfg=Object.assign({rent:550},S.cfg);
 S.cfg.ui=Object.assign({bg:null,fs:1},S.cfg.ui);
+S.cfg.sumup=Object.assign({on:false,key:"",appid:"com.sumup.appswitch"},S.cfg.sumup);
 const save=()=>{try{localStorage.setItem("lilium-v1",JSON.stringify(S))}catch(e){}};
 try{if(navigator.storage&&navigator.storage.persist)navigator.storage.persist()}catch(e){}
 const bkTxt=()=>{const l=S.cfg.lastBackup;if(!l)return"mai";const d=Math.floor((Date.now()-l)/864e5);return d<=0?"oggi":d===1?"ieri":d+" giorni fa"};
@@ -117,7 +118,7 @@ const mlong=k=>{const[y,m]=k.split("-");return new Date(y,m-1,1).toLocaleDateStr
 const cn=id=>S.cl.find(c=>c.id===id)?.n||"";
 const svn=id=>S.sv.find(s=>s.id===id)?.n||"";
 const cats=()=>S.cats;
-const MET=["Contanti","Carta","Satispay"];
+const MET3=["Contanti","Carta","Satispay"],MET=[...MET3,"SumUp"];
 const BGS=[["#f8eeee","Rosa volantino"],["#fbf6f4","Bianco perla"],["#f3e0de","Cipria"],["#f6ece3","Sabbia"],["#eef1e9","Salvia"],["#f0ebf4","Lavanda"],["#2a2123","Notte"]];
 const lum=h=>{const m=/^#?([0-9a-f]{6})$/i.exec(h||"");if(!m)return 1;const n=parseInt(m[1],16),f=v=>{v/=255;return v<=.03928?v/12.92:Math.pow((v+.055)/1.055,2.4)};return .2126*f(n>>16&255)+.7152*f(n>>8&255)+.0722*f(n&255)};
 function applyTheme(){const u=S.cfg.ui,r=document.documentElement;const mt=document.querySelector("meta[name=theme-color]");if(mt)mt.content=u.bg||"#f8eeee";r.style.setProperty("--fs",u.fs);
@@ -168,6 +169,7 @@ function vIn(){let h=`<div class="seg" style="margin-bottom:14px"><button data-a
 function vAl(){return `<h2>Aspetto</h2><div class="grp"><div class="row" data-a="aspetto"><span class="n">Colore sfondo e dimensione testo<small>Sfondo ${S.cfg.ui.bg?"personalizzato":"predefinito"} · testo ${Math.round(S.cfg.ui.fs*100)}%</small></span><span class="p">›</span></div></div>
  <h2>Pacchetti e tessere</h2><div class="grp">${S.pk.map(p=>`<div class="row" data-a="pkedit" data-id="${p.id}"><span class="n">${E(p.n)}<small>${p.q} sedute</small></span><span class="p">${eur(p.p)}</span></div>`).join("")||`<div class="row"><span class="n" style="color:var(--soft)">Nessun pacchetto</span></div>`}</div><button class="add" data-a="pkedit">＋ Aggiungi pacchetto</button>
  <h2>Affitto cabina</h2><div class="grp"><div class="row" data-a="rent"><span class="n">Affitto mensile</span><span class="p">${eur(S.cfg.rent)}</span></div></div>
+ <h2>Pagamento con carta</h2><div class="grp"><div class="row" data-a="sumcfg"><span class="n">SumUp<small>${SUM()?"Attivo":"Non configurato"}</small></span><span class="p">›</span></div></div>
  <h2>Copia di sicurezza</h2><div class="grp"><div class="row" data-a="bk"><span class="n">Salva copia in File<small>Ultima copia: ${bkTxt()}</small></span><span class="p">›</span></div><div class="row" data-a="imp"><span class="n">Ripristina da copia</span></div><div class="row" data-a="csv"><span class="n">Esporta incassi e spese<small>File CSV per Excel o commercialista</small></span></div></div><p class="hint">I dati restano su questo telefono. Salva una copia ogni settimana nella cartella File (iCloud Drive): se cambi telefono o cancelli i dati di Safari, la ripristini da lì.</p>`}
 const VW={cassa:vCassa,agenda:vAg,clienti:vCl,incassi:vIn,altro:vAl};
 function render(){applyTheme();const C=calc(),was=!!document.querySelector(".ov");let h=`<header style="position:relative"><div class="logo"><img src="${LOGO}" alt="Lilium Beauty Cabin"></div><h1>${TT[T]}</h1></header>`+(bkDue()?`<div class="bn" data-a="bk"><span>${S.cfg.lastBackup?"Ultima copia di sicurezza: "+bkTxt():"Non hai ancora salvato una copia di sicurezza"}</span><b>Salva ora</b></div>`:"")+VW[T]();
@@ -176,6 +178,11 @@ function render(){applyTheme();const C=calc(),was=!!document.querySelector(".ov"
  if(V)h+=`<div class="ov${was?" na":""}" data-a="bg"><div class="sh"><div class="gr"></div>${(SV[V.k]||(()=>""))(C)}</div></div>`;
  $("app").innerHTML=h;save()}
 /* ---------- pannelli ---------- */
+const SUM=()=>S.cfg.sumup.on&&S.cfg.sumup.key.trim().length>0;
+const sumUrl=p=>{const u=S.cfg.sumup,amt=((p.total||0)+(p.tip||0)).toFixed(2),q={amount:amt,total:amt,currency:"EUR","affiliate-key":u.key.trim(),"app-id":(u.appid||"com.sumup.appswitch").trim(),title:"Lilium Beauty Cabin","foreign-tx-id":p.id};return "sumupmerchant://pay/1.0?"+Object.entries(q).map(([k,v])=>k+"="+encodeURIComponent(v)).join("&")};
+function sumGo(p){location.href=sumUrl(p)}
+const getPend=()=>{try{return JSON.parse(localStorage.getItem("lilium-pending")||"null")}catch(e){return null}};
+const setPend=p=>{try{p?localStorage.setItem("lilium-pending",JSON.stringify(p)):localStorage.removeItem("lilium-pending")}catch(e){}};
 const dsc=()=>V.target==="cart"?S.cd:S.cart[V.target]?.d;
 const SV={
 cart:C=>{let b=`<h3>Carrello</h3>`;
@@ -185,7 +192,7 @@ cart:C=>{let b=`<h3>Carrello</h3>`;
   b+=`<label>Sconto sul totale</label><div class="chips">`+[5,10,15].map(v=>`<button class="chip ${S.cd&&S.cd.t==="%"&&S.cd.v===v?"on":""}" data-a="qd" data-v="${v}">${v}%</button>`).join("")+`<button class="chip ${S.cd&&(S.cd.t==="€"||![5,10,15].includes(S.cd.v))?"on":""}" data-a="disc" data-t="cart">${S.cd&&(S.cd.t==="€"||![5,10,15].includes(S.cd.v))?dl(S.cd):"Altro…"}</button>${S.cd?`<button class="chip" data-a="qd" data-v="0">Nessuno</button>`:""}</div>`;
   b+=`<div class="sum" style="margin-top:14px"><div><span>Subtotale</span><span>${eur(C.gross)}</span></div>${C.idisc?`<div><span>Sconti prestazioni</span><span>−${eur(C.idisc)}</span></div>`:""}${C.cd?`<div><span>Sconto totale</span><span>−${eur(C.cd)}</span></div>`:""}<div class="t"><span>Totale</span><span>${eur(C.total)}</span></div></div>`+B("Totalizza","tot")+B("Svuota carrello","clear","d")}
  return b+B("Chiudi","x","g")},
-tot:C=>{const tip=V.tip||0;return `<h3>Totale cliente</h3><div class="big">${eur(C.total+tip)}</div>${tip?`<p class="sub">Conto ${eur(C.total)} + mancia ${eur(tip)}</p>`:C.idisc+C.cd?`<p class="sub">Risparmio: ${eur(C.idisc+C.cd)}</p>`:""}<label>Mancia</label><div class="chips">${[0,1,2,5].map(v=>`<button class="chip ${tip===v?"on":""}" data-a="tip" data-v="${v}">${v?eur(v):"Nessuna"}</button>`).join("")}<input id="tp" inputmode="decimal" placeholder="Altro €" style="width:100px;padding:9px 12px"></div><label>Metodo di pagamento</label><div class="chips">${CH(MET.map(m=>[m,m]),V.m,"pm")}</div>`+B("Incassa e nuovo cliente","pay")+B("Condividi ricevuta","rec","g")+B("Indietro","cart","g")},
+tot:C=>{const tip=V.tip||0;return `<h3>Totale cliente</h3><div class="big">${eur(C.total+tip)}</div>${tip?`<p class="sub">Conto ${eur(C.total)} + mancia ${eur(tip)}</p>`:C.idisc+C.cd?`<p class="sub">Risparmio: ${eur(C.idisc+C.cd)}</p>`:""}<label>Mancia</label><div class="chips">${[0,1,2,5].map(v=>`<button class="chip ${tip===v?"on":""}" data-a="tip" data-v="${v}">${v?eur(v):"Nessuna"}</button>`).join("")}<input id="tp" inputmode="decimal" placeholder="Altro €" style="width:100px;padding:9px 12px"></div><label>Metodo di pagamento</label><div class="chips">${CH(MET3.map(m=>[m,m]),V.m,"pm")}</div>`+(SUM()?B("Paga con SumUp","sumup")+B("Incassa in contanti o altro","pay","g"):B("Incassa e nuovo cliente","pay"))+B("Condividi ricevuta","rec","g")+B("Indietro","cart","g")},
 disc:()=>{const d=dsc()||{t:"%",v:""},nm=V.target==="cart"?"tutto il carrello":E(svn(V.target));
  return `<h3>Sconto</h3><p style="margin:0 0 10px;color:var(--soft)">Applicato a: ${nm}</p><div class="seg"><button class="${V.dt==="%"?"on":""}" data-a="dt" data-v="%">Percentuale %</button><button class="${V.dt==="€"?"on":""}" data-a="dt" data-v="€">Euro €</button></div>`+(V.dt==="%"?`<div class="chips">`+[5,10,15,20].map(v=>`<button class="chip" data-a="setd" data-v="${v}">${v}%</button>`).join("")+`</div>`:"")+`<label>Valore personalizzato</label><input id="dv" inputmode="decimal" placeholder="${V.dt==="%"?"es. 12":"es. 7,50"}" value="${d.v}">`+B("Applica","setd","","data-v=\"custom\"")+B("Rimuovi sconto","setd","d","data-v=\"0\"")+B("Indietro","cart","g")},
 act:()=>{const s=S.sv.find(x=>x.id===V.id);return `<h3>${E(s.n)}</h3><p style="margin:-6px 0 4px;color:var(--soft)">${eur(s.p)} · ${E(s.c)}</p>`+B("Modifica","edit")+B("Elimina","del","d")+B("Annulla","x","g")},
@@ -193,6 +200,8 @@ conf:()=>`<h3>Eliminare?</h3><p style="color:var(--soft)">“${E(svn(V.id))}” 
 edit:()=>{const s=V.id?S.sv.find(x=>x.id===V.id):{n:"",p:"",c:"",d:30,r:0};
  return `<h3>${V.id?"Modifica prestazione":"Nuova prestazione"}</h3>${F("Nome","en",s.n)}${F("Prezzo (€)","ep",s.p,'inputmode="decimal"')}<label>Categoria</label><select id="ec">${cats().map(c=>`<option ${c===s.c?"selected":""}>${E(c)}</option>`).join("")}</select>${F("Durata (minuti, per l’agenda)","ed",s.d,'inputmode="numeric"')}${F("Richiamo dopo (giorni, 0 = nessuno)","er",s.r,'inputmode="numeric"')}`+B("Salva","sv")+B("Annulla","x","g")},
 aspetto:()=>{const u=S.cfg.ui;return `<h3>Aspetto</h3><label>Colore sfondo</label><div class="chips">${BGS.map(([c,n])=>`<button class="chip ${(u.bg||"#f8eeee").toLowerCase()===c?"on":""}" data-a="setbg" data-v="${c}"><i class="cd" style="background:${c}"></i>${n}</button>`).join("")}</div><label>Colore personalizzato</label><input id="cbg" type="color" value="${u.bg||"#f8eeee"}"><label>Grandezza caratteri · <b id="fsv">${Math.round(u.fs*100)}%</b></label><input id="fs" type="range" min="85" max="140" step="5" value="${Math.round(u.fs*100)}"><div class="pv"><b>Manicure semipermanente</b><br><span style="color:var(--soft)">35,00 € · così si leggerà il testo</span></div>`+B("Ripristina predefiniti","aspreset","d")+B("Chiudi","x","g")},
+sumpend:()=>{const p=getPend()||{},tot=(p.total||0)+(p.tip||0);return `<h3>${p.test?"Prova SumUp":"Pagamento SumUp"}</h3><div class="big">${eur(tot)}</div><p class="sub">${p.test?"Pagamento di prova da 1 €. Se lo completi con una carta vera, rimborsalo dall’app SumUp.":"Completa il pagamento nell’app SumUp, poi torna qui e conferma."}</p>`+B(p.test?"Fatto, chiudi":"Pagamento riuscito: incassa","sumok")+B("Riapri SumUp","sumre","g")+B("Non è andato a buon fine","sumno","d")},
+sumcfg:()=>{const u=S.cfg.sumup,a='autocapitalize="off" autocomplete="off" autocorrect="off" spellcheck="false"';return `<h3>SumUp</h3><p style="color:var(--soft);margin:-6px 0 8px">Il pagamento con carta passa dall’app SumUp installata su questo telefono.</p><div class="seg"><button class="${u.on?"on":""}" data-a="sumon" data-v="1">Attivo</button><button class="${u.on?"":"on"}" data-a="sumon" data-v="0">Non attivo</button></div>${F("Chiave affiliata (Affiliate Key)","suk",u.key,a)}${F("Identificatore app (App ID)","sua",u.appid,a)}`+B("Salva","sumsave")+B("Prova con 1,00 €","sumtest","g")+B("Chiudi","x","g")},
 cact:()=>`<h3>${E(S.cats[V.i])}</h3>`+B("Rinomina","cren")+`<div class="seg" style="margin-top:10px"><button data-a="cmv" data-v="-1">↑ Sposta su</button><button data-a="cmv" data-v="1">↓ Sposta giù</button></div>`+B("Elimina categoria","cdel","d")+B("Annulla","x","g"),
 cedit:()=>`<h3>${V.i>=0?"Rinomina categoria":"Nuova categoria"}</h3>${F("Nome","cn",V.i>=0?S.cats[V.i]:"")}`+B("Salva","csv")+B("Annulla","x","g"),
 cconf:()=>{const c=S.cats[V.i],n=S.sv.filter(x=>x.c===c).length;return `<h3>Eliminare?</h3><p style="color:var(--soft)">La categoria “${E(c)}” verrà rimossa${n?" insieme alle sue "+n+" prestazioni":""}.</p>`+B("Sì, elimina","cdel2","d")+B("Annulla","x","g")},
@@ -206,7 +215,7 @@ cdet:()=>{const c=S.cl.find(x=>x.id===V.id),L=S.hist.filter(h=>h.cid===c.id).sor
  +(L.length?`<label>Ultime visite</label>`+L.slice(0,6).map(h=>`<div class="li"><div class="n">${new Date(h.t).toLocaleDateString("it-IT")}<small>${E(h.it)}</small></div><span>${eur(h.total+h.tip)}</span></div>`).join(""):"")
  +(S.pk.length?B("Vendi pacchetto","pksell"):"")+B("Nuovo appuntamento","apnewc","g")+(c.ph?B("Scrivi su WhatsApp","clwa","g"):"")+B("Modifica","cledit","g")+B("Elimina cliente","cf","d",`data-w="cl" data-id="${c.id}" data-m="Il cliente verrà eliminato con tessere e richiami."`)+B("Chiudi","x","g")},
 cledit:()=>{const c=V.id?S.cl.find(x=>x.id===V.id):{n:"",ph:"",note:""};return `<h3>${V.id?"Modifica cliente":"Nuovo cliente"}</h3>${F("Nome e cognome","cln",c.n)}${F("Telefono","clp",c.ph,'inputmode="tel"')}<label>Note (allergie, preferenze…)</label><textarea id="cno" rows="3">${E(c.note)}</textarea>`+B("Salva","clsave")+B("Annulla","x","g")},
-pksell:()=>{const p=S.pk.find(x=>x.id===V.pid);return `<h3>Vendi pacchetto</h3><div class="chips">${CH(S.pk.map(x=>[x.id,x.n+" · "+eur(x.p)]),V.pid,"pkpick")}</div><label>Metodo di pagamento</label><div class="chips">${CH(MET.map(m=>[m,m]),V.m,"pm")}</div>`+B("Incassa "+(p?eur(p.p):""),"pkok")+B("Indietro","cdet","g")},
+pksell:()=>{const p=S.pk.find(x=>x.id===V.pid);return `<h3>Vendi pacchetto</h3><div class="chips">${CH(S.pk.map(x=>[x.id,x.n+" · "+eur(x.p)]),V.pid,"pkpick")}</div><label>Metodo di pagamento</label><div class="chips">${CH(MET3.map(m=>[m,m]),V.m,"pm")}</div>`+B("Incassa "+(p?eur(p.p):""),"pkok")+B("Indietro","cdet","g")},
 exedit:()=>{const x=V.id?S.exp.find(y=>y.id===V.id):{n:"",a:"",c:"",t:Date.now()};return `<h3>${V.id?"Modifica spesa":"Nuova spesa"}</h3><label>Data</label><input id="xd" type="date" value="${dkey(x.t)}">${F("Descrizione","xn",x.n)}${F("Importo (€)","xa",x.a,'inputmode="decimal"')}${F("Categoria (es. prodotti, utenze)","xc",x.c)}`+B("Salva","xsave")+(V.id?B("Elimina","cf","d",`data-w="ex" data-id="${V.id}" data-m="La spesa verrà eliminata."`):"")+B("Annulla","x","g")},
 rent:()=>`<h3>Affitto cabina</h3>${F("Importo mensile (€)","rn",S.cfg.rent,'inputmode="decimal"')}`+B("Salva","rsave")+B("Annulla","x","g"),
 pkedit:()=>{const p=V.id?S.pk.find(x=>x.id===V.id):{n:"",q:5,p:""};return `<h3>${V.id?"Modifica pacchetto":"Nuovo pacchetto"}</h3>${F("Nome","pn",p.n)}${F("Numero di sedute","pq",p.q,'inputmode="numeric"')}${F("Prezzo (€)","pp",p.p,'inputmode="decimal"')}`+B("Salva","pksave")+(V.id?B("Elimina","cf","d",`data-w="pk" data-id="${V.id}" data-m="Il pacchetto verrà eliminato dall’elenco (le tessere già vendute restano)."`):"")+B("Annulla","x","g")}
@@ -279,13 +288,24 @@ csv(){const q=s=>'"'+String(s).replace(/"/g,'""')+'"',R=[["Data","Tipo","Descriz
  dlFile("lilium-incassi-"+dkey(Date.now())+".csv","\ufeff"+R.map(r=>r.join(";")).join("\n"),"text/csv");return false},
 bk(){const ts=Date.now(),o=JSON.parse(JSON.stringify(S));o.cfg.lastBackup=ts;o.cart={};o.cd=null;o.cust="";dlFile("lilium-copia-"+dkey(ts)+".json",JSON.stringify(o),"application/json").then(ok=>{if(ok){S.cfg.lastBackup=ts;save();render()}});return false},
 imp(){$("imp").click();return false},
-aspetto(){V={k:"aspetto"}},setbg(el){S.cfg.ui.bg=el.dataset.v},aspreset(){S.cfg.ui={bg:null,fs:1}}
+aspetto(){V={k:"aspetto"}},setbg(el){S.cfg.ui.bg=el.dataset.v},aspreset(){S.cfg.ui={bg:null,fs:1}},
+sumcfg(){V={k:"sumcfg"}},
+sumon(el){const u=S.cfg.sumup;if($("suk"))u.key=val("suk").trim();if($("sua"))u.appid=val("sua").trim();u.on=el.dataset.v==="1"},
+sumsave(){const u=S.cfg.sumup;u.key=val("suk").trim();u.appid=val("sua").trim()||"com.sumup.appswitch";V=null},
+sumtest(){const u=S.cfg.sumup;u.key=val("suk").trim();u.appid=val("sua").trim()||"com.sumup.appswitch";if(!u.key)return bad("suk");const p={id:"test"+uid(),t:Date.now(),total:1,tip:0,test:true};setPend(p);V={k:"sumpend"};render();sumGo(p);return false},
+sumup(){const C=calc();if(!(C.total+(V.tip||0)>0))return false;const p={id:uid()+Date.now().toString(36),t:Date.now(),total:C.total,tip:V.tip||0,cid:S.cust,it:C.lines.map(l=>(l.it.q>1?l.it.q+"× ":"")+l.s.n).join(", "),lines:C.lines.map(l=>({n:l.s.n,r:l.s.r}))};setPend(p);V={k:"sumpend"};render();sumGo(p);return false},
+sumre(){const p=getPend();if(p)sumGo(p);return false},
+sumok(){const p=getPend();if(p&&!p.test){S.hist.push({id:uid(),t:Date.now(),total:p.total,tip:p.tip||0,m:"SumUp",it:p.it,cid:p.cid||""});
+ if(p.cid)(p.lines||[]).forEach(l=>{if(l.r>0){S.rm=S.rm.filter(r=>!(r.cid===p.cid&&r.n===l.n));S.rm.push({id:uid(),cid:p.cid,n:l.n,due:Date.now()+l.r*864e5})}});
+ S.cart={};S.cd=null;S.cust=""}
+ setPend(null);V=null},
+sumno(){const p=getPend();setPend(null);V=p&&!p.test&&Object.keys(S.cart).length?{k:"cart"}:null}
 };
 document.addEventListener("click",e=>{const el=e.target.closest("[data-a]");if(!el)return;const f=H[el.dataset.a];if(!f||f(el,e)===false)return;render()});
 document.addEventListener("change",e=>{const t=e.target;
  if(t.id==="cc"){S.cust=t.value;render()}
  else if(t.id==="tp"){V.tip=num(t.value)||0;render()}
- else if(t.id==="imp"&&t.files[0]){const r=new FileReader();r.onload=()=>{try{const o=JSON.parse(r.result);if(!Array.isArray(o.sv))throw 0;if(confirm("Sostituire i dati attuali con la copia?")){Object.assign(S,o);S.cfg=Object.assign({rent:550},S.cfg);S.cfg.ui=Object.assign({bg:null,fs:1},S.cfg.ui);S.cats=S.cats||[...new Set(S.sv.map(s=>s.c))];render()}}catch(x){alert("File non valido")}t.value=""};r.readAsText(t.files[0])}});
+ else if(t.id==="imp"&&t.files[0]){const r=new FileReader();r.onload=()=>{try{const o=JSON.parse(r.result);if(!Array.isArray(o.sv))throw 0;if(confirm("Sostituire i dati attuali con la copia?")){Object.assign(S,o);S.cfg=Object.assign({rent:550},S.cfg);S.cfg.ui=Object.assign({bg:null,fs:1},S.cfg.ui);S.cfg.sumup=Object.assign({on:false,key:"",appid:"com.sumup.appswitch"},S.cfg.sumup);S.cats=S.cats||[...new Set(S.sv.map(s=>s.c))];render()}}catch(x){alert("File non valido")}t.value=""};r.readAsText(t.files[0])}});
 document.addEventListener("input",e=>{const t=e.target;if(t.id==="qs")$("cl").innerHTML=clH(t.value);
  else if(t.id==="fs"){S.cfg.ui.fs=+t.value/100;applyTheme();const l=$("fsv");if(l)l.textContent=t.value+"%";save()}
  else if(t.id==="cbg"){S.cfg.ui.bg=t.value;applyTheme();save()}});
@@ -297,6 +317,8 @@ const end=e=>{if(!lp)return;clearTimeout(lp.t);const o=lp;lp=null;if(e.type==="p
 document.addEventListener("pointerup",end);document.addEventListener("pointercancel",end);
 document.addEventListener("contextmenu",e=>{if(e.target.closest(".sr,.ch"))e.preventDefault()});
 render();
+const chkPend=()=>{const p=getPend();if(!p)return;if(Date.now()-p.t>432e5){setPend(null);return}if(!V||V.k!=="sumpend"){V={k:"sumpend"};render()}};
+chkPend();document.addEventListener("visibilitychange",()=>{if(!document.hidden&&!V)chkPend()});
 if("serviceWorker" in navigator)window.addEventListener("load",()=>navigator.serviceWorker.register("sw.js").catch(()=>{}));
 </script>
 </body>
