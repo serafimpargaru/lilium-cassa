@@ -1,0 +1,14 @@
+LILIUM BEAUTY CABIN - app indipendente
+
+Contenuto: index.html (l'app), manifest.webmanifest, sw.js (funzionamento senza connessione),
+icon-192.png, icon-512.png, apple-touch-icon.png (icona).
+
+1) Decomprimi questo zip su un computer.
+2) Metti TUTTI i file in una cartella online gratuita, per esempio con Netlify Drop
+   (trascini la cartella sul sito) oppure con GitHub Pages / Cloudflare Pages.
+   I file devono stare nella stessa cartella e l'indirizzo deve iniziare con https.
+3) Sul telefono di lei apri l'indirizzo da SAFARI (non da altre app).
+4) Tocca Condividi > "Aggiungi alla schermata Home". Da quel momento si apre dall'icona.
+5) Ogni venerdi: Impostazioni > "Salva copia in File" > salva in iCloud Drive.
+
+Per aggiornare l'app in futuro basta ricaricare i file nella stessa cartella online.
